@@ -141,15 +141,17 @@ async function start(gote: boolean) {
         }
         const ui = new UI(ai, gote);
         (window as any).ui = ui;
-        if (flipped) ui.flip();
+        if (flipped) ui.flip(true); // right after start, before the master's first move animates
         $("#flip").click(() => { if (ui.flip()) flipped = ui.flipped; });
         $("#play-sente").click(() => { location.hash = "sente"; start(false); });
         $("#play-gote").click(() => { location.hash = "gote"; start(true); });
+        $("#reset").click(() => start(gote));
     }
     catch (e) {
         document.getElementById("msg")!.textContent = "読み込みに失敗しました: " + e;
         $("#play-sente").click(() => start(false));
         $("#play-gote").click(() => start(true));
+        $("#reset").click(() => start(gote));
     }
     finally {
         starting = false;

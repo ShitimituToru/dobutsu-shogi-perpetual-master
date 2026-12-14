@@ -122,8 +122,8 @@ export class UI {
 
     // rotate the board view by 180 degrees (toggle)
     flipped = false;
-    flip(): boolean {
-        if (this.locked) return false;
+    flip(force: boolean = false): boolean {
+        if (this.locked && !force) return false;
         this.flipped = !this.flipped;
         const swap = (a: HTMLElement, b: HTMLElement) => {
             const pa = a.parentNode!, pb = b.parentNode!;
