@@ -80,7 +80,7 @@ export class UI {
         setTimeout(() => {
             this.do_move(nmove);
             $("span.piece").delay(300).promise().done(() => {
-                this.leave({ board: nb, depth: depth - 1 });
+                this.leave({ board: nb, depth: depth === -1 ? -1 : depth - 1 });
             });
         }, 300);
     }
@@ -129,6 +129,14 @@ export class UI {
         $("#board-box").toggleClass("flipped", this.flipped);
         $("#flip").toggleClass("current-mode", this.flipped);
         return true;
+    }
+
+    // (for testing) play a move that keeps a draw, if any; returns true if played
+    debug_play_draw(): boolean {
+        for (let m of Move.player_moves(this.ui_state.board)) {
+            if (this.evaluate(m.new_board)[0] === -1) { this.do_turn(m, undefined as any); return true; }
+        }
+        return false;
     }
 
     // (for testing) play the best move for the player
@@ -261,7 +269,7 @@ export class UI {
         this.do_move(move, piece);
         $("span.piece").delay(300).promise().done(() => {
             this.do_move(nmove);
-            this.leave({ board: nmove.new_board, depth: depth - 1 });
+            this.leave({ board: nmove.new_board, depth: depth === -1 ? -1 : depth - 1 }); // -1: draw stays a draw
         });
     }
 
