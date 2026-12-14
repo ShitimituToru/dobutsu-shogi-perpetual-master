@@ -25,3 +25,19 @@ path = "src/9-test.rs"
 opt-level = 3
 debug = true
 lto = true
+
+[[bin]]
+name = "x-init"
+path = "src/bin-init.rs"
+
+[[bin]]
+name = "x-dev"
+path = "src/x-dev.rs"
+
+[[bin]]
+name = "x-bext"
+path = "src/x-bext.rs"
+
+[[bin]]
+name = "x-phf"
+path = "src/x-phf.rs"

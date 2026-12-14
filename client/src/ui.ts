@@ -11,9 +11,17 @@ if ('onpointerenter' in window) {
 import "jquery-ui-touch-punch/jquery.ui.touch-punch";
 
 import {Board, Piece, Result, isResult} from "./board";
-import {AI} from "./ai";
-import {Move, Normal, Drop} from "./move";
+import {Move, Normal, Drop, set_player_gote} from "./move";
 
+// an AI that, given a board where it is to move (seen from the player), returns [depth, next board]
+export interface Engine { search(b: Board): [number, Board]; }
+
+// depth: the value of the board for the player (後手, human) to move
+//   even (>= 2): the player loses in `depth` plies against perfect play
+//   0          : the player has lost
+//   odd        : the player wins in `depth` plies
+//   -1         : draw (the master can keep it a draw)
+//   -2         : the player has won
 type UIState = { board: Board, depth: number };
 
 export class UI {
@@ -21,12 +29,18 @@ export class UI {
     ui_state: UIState;
 
     // (the previous state, player's (black) move, master's (white) move)*
-    history: [UIState, Move, Move][];
+    history: [UIState, Move, Move | null][];
 
     // a mutex to change the state
     locked: boolean;
 
-    constructor(public ai: AI) {
+    constructor(public ai: Engine, public gote: boolean) {
+        set_player_gote(gote);
+        $("#master-mark").text(gote ? "▲" : "△");
+        $("#player-mark").text(gote ? "△" : "▲");
+        $(".col-label").each((i, e) => { $(e).text(gote ? "CBA"[i] : "ABC"[i]); });
+        $(".row-label").each((i, e) => { $(e).text(gote ? "" + (4 - i) : "" + (i + 1)); });
+        $(gote ? "#play-gote" : "#play-sente").addClass("current-mode");
         this.ui_state = { board: Board.init(), depth: 78 };
         this.history = [];
         this.locked = false;
@@ -53,6 +67,85 @@ export class UI {
 
         $(".piece").draggable("enable");
         this.dragstop();
+        if (gote) this.master_first_move();
+        else this.leave();
+    }
+
+    // the master (先手) makes the first move
+    master_first_move() {
+        if (!this.enter()) return;
+        let b = Board.init();
+        let [depth, nb] = this.ai.search(b);
+        let nmove = Move.detect_move(b, nb);
+        setTimeout(() => {
+            this.do_move(nmove);
+            $("span.piece").delay(300).promise().done(() => {
+                this.leave({ board: nb, depth: depth - 1 });
+            });
+        }, 300);
+    }
+
+    // check if the player's move ends the game with the player's win
+    player_won_p(b: Board): boolean {
+        if (b.opponent_dead_p()) return true; // the master's lion is captured
+        let r = b.reverse().normalize().next_boards();
+        return r === Result.Lose; // "try" succeeded
+    }
+
+    // evaluate a board after the player's move: [depth for the master, master's next board]
+    evaluate(b: Board): [number, Board | null] {
+        if (this.player_won_p(b)) return [0, null];
+        return this.ai.search(b);
+    }
+
+    // rotate the board view by 180 degrees (toggle)
+    flipped = false;
+    flip(): boolean {
+        if (this.locked) return false;
+        this.flipped = !this.flipped;
+        const swap = (a: HTMLElement, b: HTMLElement) => {
+            const pa = a.parentNode!, pb = b.parentNode!;
+            pa.appendChild(b);
+            pb.appendChild(a);
+        };
+        // cells: (x, y) <-> (2 - x, 3 - y)
+        for (let y = 0; y < 2; y++) {
+            for (let x = 0; x < 3; x++) {
+                swap(this.get_cell(x, y)[0], this.get_cell(2 - x, 3 - y)[0]);
+            }
+        }
+        // hands: master i <-> player i
+        for (let i = 0; i < 8; i++) swap(this.get_hand(false, i)[0], this.get_hand(true, i)[0]);
+        // labels
+        for (const sel of [".col-label", ".row-label"]) {
+            const ts = $(sel).map((i, e) => $(e).text()).get().reverse();
+            $(sel).each((i, e) => { $(e).text(ts[i]); });
+        }
+        // names
+        const names = $("#board-box p.name");
+        const table = $("#board-box table");
+        if (this.flipped) { names.filter(".player-text").insertBefore(table); names.filter(".master-text").insertAfter(table); }
+        else { names.filter(".master-text").insertBefore(table); names.filter(".player-text").insertAfter(table); }
+        $("#board-box").toggleClass("flipped", this.flipped);
+        $("#flip").toggleClass("current-mode", this.flipped);
+        return true;
+    }
+
+    // (for testing) play the best move for the player
+    debug_play_best(): void {
+        let best: Move | null = null;
+        let best_score = -1e9;
+        for (let m of Move.player_moves(this.ui_state.board)) {
+            let d = this.evaluate(m.new_board)[0];
+            let sc = d === 0 ? 1e6 : d === -1 ? 0 : d % 2 === 0 ? 1e5 - d : d;
+            if (sc > best_score) { best_score = sc; best = m; }
+        }
+        if (best) this.do_turn(best, undefined as any);
+    }
+
+    game_over_p(): boolean {
+        let d = this.ui_state.depth;
+        return d === 0 || d === -2;
     }
 
 
@@ -117,14 +210,19 @@ export class UI {
 
     dragstart(piece: JQuery) {
         if (piece.hasClass("master")) return;
-        if (this.ui_state.board.dead_p()) return;
+        if (this.game_over_p()) return;
         // show droppable cells
         this.query_move(piece, {}, (move) => {
             let cell = this.get_cell(move.nx, move.ny);
             cell.droppable("enable");
             cell.addClass("possible");
-            let depth = this.ai.search(move.new_board)[0];
-            cell.children().first().text(depth ? depth - 1 : "×");
+            let depth = this.evaluate(move.new_board)[0];
+            let t: string;
+            if (depth === 0) t = "勝";                          // wins right now
+            else if (depth === -1) t = "分";                    // draw
+            else if (depth % 2 === 0) t = "勝" + (depth - 1);   // master loses: the player wins
+            else t = "" + (depth - 1);                          // master wins
+            cell.children().first().text(t);
         });
     }
 
@@ -147,7 +245,16 @@ export class UI {
     // execute the player's turn, decide and execute the master's turn
     do_turn(move: Move, piece: JQuery) {
         if (!this.enter()) return;
-        let [depth, nnb] = this.ai.search(move.new_board);
+        let [depth, nnb] = this.evaluate(move.new_board);
+        if (!nnb) {
+            // the player won
+            this.history.push([this.ui_state, move, null]);
+            this.do_move(move, piece);
+            $("span.piece").delay(300).promise().done(() => {
+                this.leave({ board: move.new_board, depth: -2 });
+            });
+            return;
+        }
         let nmove = Move.detect_move(move.new_board, nnb);
         this.history.push([this.ui_state, move, nmove]);
 
@@ -165,7 +272,7 @@ export class UI {
         if (!prev) return this.leave();
         let [prev_state, move, nmove] = prev;
 
-        this.undo_move(nmove);
+        if (nmove) this.undo_move(nmove);
         $("span.piece").promise().done(() => {
             this.undo_move(move);
             this.leave(prev_state);
@@ -185,7 +292,7 @@ export class UI {
             // drop
             query.p = this.get_piece_id_from_piece(piece) ;
         }
-        for (let move of Move.possible_moves(this.ui_state.board)) {
+        for (let move of Move.player_moves(this.ui_state.board)) {
             if (move.match_p(query)) cb(move);
         }
     }
@@ -206,23 +313,43 @@ export class UI {
         if (s) this.ui_state = s;
         let d = this.ui_state.depth;
         $("span#player").removeClass();
-             if (d >= 70) $("span#player").addClass("level1");
+        $("#player").removeClass("dying");
+        $("span#about-image").removeClass("dead");
+        if (d === -2 || d === -1 || d % 2 === 1) {
+            $("span#player").addClass("level1");
+        }
+        else if (d >= 70) $("span#player").addClass("level1");
         else if (d >= 40) $("span#player").addClass("level2");
         else if (d >= 20) $("span#player").addClass("level3");
         else if (d >= 10) $("span#player").addClass("level4");
         else if (d >=  2) $("span#player").addClass("level5");
         else if (d === 0) $("span#player").addClass("level6");
-        if (d === 0) {
-            let s = this.ui_state.board.dead_p() ? "ライオン取られた" : "トライされた";
+        if (d === 0 || d === -2) {
+            let s: string;
+            let who: string;
+            if (d === 0) {
+                s = this.ui_state.board.dead_p() ? "ライオン取られた" : "トライされた";
+                who = "どうぶつ将棋永世名人";
+                $("span#about-image").addClass("dead");
+            }
+            else {
+                s = this.ui_state.board.opponent_dead_p() ? "ライオンを取った！" : "トライ成功！";
+                who = "あなた";
+            }
             $("span#msg").text(s);
+            $("span#winner").text(who);
             $("p#dead-msg").show();
             $("span#last").text($("#record").children().length);
-            $("span#about-image").addClass("dead");
+        }
+        else if (d === -1) {
+            $("span#msg").text("引き分けコース");
+        }
+        else if (d % 2 === 1) {
+            $("span#msg").text("勝ちまであと" + d + "手");
         }
         else {
             $("span#msg").text("あと" + d + "手");
             if (d <= 10) $("#player").addClass("dying");
-            $("span#about-image").removeClass("dead");
         }
         $("span.piece").draggable("enable");
         $("span#master").removeClass("thinking");
@@ -245,6 +372,8 @@ export class UI {
     // perform a move forward
     do_move(move: Move, piece: JQuery | undefined = undefined) {
         let new_cell = this.get_cell(move.nx, move.ny);
+        $("div.cell").removeClass("last-move");
+        new_cell.addClass("last-move");
         if (move instanceof Normal) {
             if (move.captured_piece() !== Piece.Empty) {
                 // move a captured piece into hand

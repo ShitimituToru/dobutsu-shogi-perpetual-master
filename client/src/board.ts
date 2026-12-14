@@ -112,7 +112,7 @@ export class Board {
         return (h * s + this.cells) % mod;
     }
 
-    next_boards(): Board[] | Result {
+    next_boards(full: boolean = false): Board[] | Result {
         let boards: Board[] = [];
         for (let y = 0; y < 4; y++) {
             for (let x = 0; x < 3; x++) {
@@ -129,12 +129,13 @@ export class Board {
 
                         let np = this.get(nx, ny);
                         if (Piece.Lion <= np && np <= Piece.Hen) continue; /* cannot move */
-                        if (np === Piece.opponent[Piece.Lion]) return Result.Win; /* winning board */
+                        if (np === Piece.opponent[Piece.Lion] && !full) return Result.Win; /* winning board */
 
                         let nb = bb;
 
                         /* capture */
-                        if (np) nb = nb.del(nx, ny).inc_hand(Piece.opponent[np]);
+                        if (np === Piece.opponent[Piece.Lion]) nb = nb.del(nx, ny); /* lion capture (full mode only) */
+                        else if (np) nb = nb.del(nx, ny).inc_hand(Piece.opponent[np]);
 
                         nb = nb.put(nx, ny, (p === Piece.Chick && ny === 3) ? Piece.Hen : p);
                         boards.push(nb);
@@ -150,8 +151,10 @@ export class Board {
                 }
             }
         }
-        for (let x = 0; x < 3; x++) {
-            if (this.get(x, 0) === Piece.opponent[Piece.Lion]) return Result.Lose; /* losing board */
+        if (!full) {
+            for (let x = 0; x < 3; x++) {
+                if (this.get(x, 0) === Piece.opponent[Piece.Lion]) return Result.Lose; /* losing board */
+            }
         }
         return boards;
     }
@@ -167,6 +170,16 @@ export class Board {
         b = b.put(1, 1, Piece.Chick);
         b = b.put(1, 2, Piece.opponent[Piece.Chick]);
         return b;
+    }
+
+    // true if the opponent's lion has been captured
+    opponent_dead_p(): boolean {
+        for (let y = 0; y < 4; y++) {
+            for (let x = 0; x < 3; x++) {
+                if (this.get(x, y) === Piece.opponent[Piece.Lion]) return false;
+            }
+        }
+        return true;
     }
 
     dead_p(): boolean {

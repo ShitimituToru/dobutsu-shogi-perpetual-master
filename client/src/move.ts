@@ -26,9 +26,19 @@ export namespace Move {
         }
     }
 
+    // moves offered to the player: if the opponent's lion can be captured,
+    // only the capturing moves are offered (the data base does not cover
+    // boards where such a capture is ignored)
+    export function player_moves(b: Board): Move[] {
+        let ms = possible_moves(b, true);
+        if (b.next_boards() === Result.Win) ms = ms.filter((m) => m.new_board.opponent_dead_p());
+        return ms;
+    }
+
     // return all possible moves from a given board
-    export function possible_moves(b: Board): Move[] {
-        let bs = b.next_boards();
+    // (full: also lists moves that capture the opponent's lion)
+    export function possible_moves(b: Board, full: boolean = false): Move[] {
+        let bs = b.next_boards(full);
         if (isResult(bs)) {
             // assert: bs === Result.Lose
             return [];
@@ -41,7 +51,15 @@ export namespace Move {
     }
 }
 
+// which side the player (bottom) has
+let player_is_gote = true;
+export function set_player_gote(gote: boolean) { player_is_gote = gote; }
+
 function basename(x: number, y: number, p: Piece) {
+    if (player_is_gote) {
+        // the player (bottom) is 後手 (△); coordinates are seen from 先手 (top)
+        return (Piece.mine_p(p) ? "△" : "▲") + "ABC"[x] + (y + 1) + names[Piece.kind(p)];
+    }
     let s = Piece.mine_p(p) ? "▲" : "△";
     s += "CBA"[x] + (4 - y);
     s += names[Piece.kind(p)];
@@ -100,7 +118,7 @@ export class Normal {
         if (p === Piece.Chick && ny === 3) return s + "成";
 
         // check ambiguity: is there another move that p to the same cell?
-        for (let move of Move.possible_moves(old_board)) {
+        for (let move of Move.possible_moves(old_board, true)) {
             if (move instanceof Normal && move.new_board.get(nx, ny) === p) {
                 // ignore self
                 if (x === move.x && y === move.y) continue;
@@ -152,7 +170,7 @@ export class Drop {
     toString(): string {
         let s = basename(this.nx, this.ny, this.p);
 
-        for (let move of Move.possible_moves(this.old_board)) {
+        for (let move of Move.possible_moves(this.old_board, true)) {
             if (move instanceof Normal && move.new_board.get(this.nx, this.ny) === this.p) {
                 s += "打";
                 break;

@@ -1,94 +1,53 @@
 import {Board, Piece, Result, isResult} from "./board";
 
-// Fake AI
+// Perfect AI that plays 先手 (black, moves first).
+//
+// The data base covers every board that appears when the human (後手) plays
+// any move and the AI follows its policy:
+//   - winning: win as fast as possible
+//   - losing : lose as slowly as possible (give the human chances to err)
+//   - draw   : keep the draw
+//
+// Depth convention (from the side to move = AI):
+//   odd  : AI wins in `depth` plies
+//   even : AI loses in `depth` plies
+//   -1   : draw
+
+export type DBFiles = { primes: number[], assign: Uint8Array, cls: Uint8Array, idx: Uint8Array };
 
 export class AI {
-    // An oracle data base that maps a possible board to a move that AI should
-    // choose to win.  This is encoded as a perfect hash function (PHF).
-    db: number[];
-
-    // Three primes each of which is a seed of the hash functions for PHF.
     ps: number[];
+    assign: Uint8Array; // base-3 packed, 5 slots per byte
+    cls: Uint8Array;    // value class per slot
+    idx: Uint8Array;    // move index per slot
 
-    // Decodes the pre-calculated data base
-    constructor(buf: string) {
-        // buf is the data base which is encoded in base 93:
-        // ASCII code 32, 33, 35-91, 93-126.
-        let offset = 0;
-        function fetch(n: number): number {
-            let r = 0;
-            for (let i = 0; i < n; i++) {
-                let c = buf.charCodeAt(offset++) - 32;
-                r = r * 93 + (c < 2 ? c : c < 60 ? c - 1 : c - 2);
-            }
-            return r;
-        }
-
-        // Extract the seed primes
-        this.ps = [fetch(3), fetch(3), fetch(3)];
-
-        // Extract the frequency table for range coder
-        let sum = fetch(3);
-        let freq = [sum];
-        let freq_sym = [0];
-        let freq_accum = [0];
-        let freq_size = fetch(3);
-        let data_size = fetch(3);
-        for (let i = 0; i < freq_size - 1; i++) {
-            let n = fetch(4);
-            let c = Math.floor(n / (34 * 37 * 3));
-            let ch = n % (34 * 37 * 3);
-            freq[ch] = c;
-            freq_sym.push(ch);
-            freq_accum.push(sum);
-            sum += c;
-        }
-        freq_accum.push(sum);
-
-        // Decompress the data base
-        let low = fetch(5);
-        let range = Math.pow(93, 5);
-        let db: number[] = [];
-        for (let j = 0; j < data_size; j++) {
-            let v = Math.floor(range / sum);
-            let l = 0, h = freq_accum.length - 1;
-            while (l < h) {
-                let k = Math.floor((l + h) / 2);
-                if (freq_accum[k + 1] <= low / v) {
-                    l = k + 1;
-                }
-                else {
-                    h = k;
-                }
-            }
-            let c = freq_sym[l];
-            low -= v * freq_accum[l];
-            range = v * freq[c];
-            while (range < Math.pow(93, 4)) {
-                range *= 93;
-                low = ((low * 93) + fetch(1)) % Math.pow(93, 5);
-            }
-            db.push(c);
-        }
-
-        this.db = db;
+    constructor(db: DBFiles) {
+        this.ps = db.primes;
+        this.assign = db.assign;
+        this.cls = db.cls;
+        this.idx = db.idx;
     }
 
-    // Get the move index for a depth-5 (or more) boards
+    private assign_at(h: number): number {
+        let b = this.assign[Math.floor(h / 5)];
+        return Math.floor(b / [1, 3, 9, 27, 81][h % 5]) % 3;
+    }
+
+    // Get the depth and move index for a board stored in the data base
     lookup_db(b: Board): [number, number] {
-        // lookup of PHF
         let hs: number[] = [];
-        let i = 0;
         let psum = 0;
+        let s = 0;
         for (let p of this.ps) {
             let h = b.hash(p) + psum;
             psum += p;
             hs.push(h);
-            i += this.db[h];
+            s += this.assign_at(h);
         }
-        let n = Math.floor(this.db[hs[i % 3]] / 3);
-        let depth = Math.floor(n / 34) * 2 + 5;
-        let idx = n % 34;
+        let slot = hs[s % 3];
+        let c = this.cls[slot];
+        let idx = this.idx[slot];
+        let depth = c === 171 ? -1 : c >= 85 ? (c - 85) * 2 + 2 : c * 2 + 5;
         return [depth, idx];
     }
 

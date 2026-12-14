@@ -6,12 +6,17 @@
 body {
   overflow-x: hidden;
   overflow-y: scroll;
-  background-image: url(../images/bg.jpg);
-  background-color: #339933;
-  background-size: calc(100vh * 16 / 9) 100vh;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  background-position: center top;
+  font-family: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+  color: #f4ecdb;
+  background-color: #1b2a47;
+  background-image:
+    radial-gradient(circle at 100% 150%, #1b2a47 24%, #22345a 24%, #22345a 28%, #1b2a47 28%, #1b2a47 36%, #22345a 36%, #22345a 40%, transparent 40%, transparent),
+    radial-gradient(circle at 0 150%, #1b2a47 24%, #22345a 24%, #22345a 28%, #1b2a47 28%, #1b2a47 36%, #22345a 36%, #22345a 40%, transparent 40%, transparent),
+    radial-gradient(circle at 50% 100%, #22345a 10%, #1b2a47 10%, #1b2a47 23%, #22345a 23%, #22345a 30%, #1b2a47 30%, #1b2a47 43%, #22345a 43%, #22345a 50%, #1b2a47 50%, #1b2a47 63%, #22345a 63%, #22345a 71%, transparent 71%, transparent),
+    radial-gradient(circle at 100% 50%, #22345a 5%, #1b2a47 5%, #1b2a47 15%, #22345a 15%, #22345a 20%, #1b2a47 20%, #1b2a47 29%, #22345a 29%, #22345a 34%, #1b2a47 34%, #1b2a47 44%, #22345a 44%, #22345a 49%, transparent 49%, transparent),
+    radial-gradient(circle at 0 50%, #22345a 5%, #1b2a47 5%, #1b2a47 15%, #22345a 15%, #22345a 20%, #1b2a47 20%, #1b2a47 29%, #22345a 29%, #22345a 34%, #1b2a47 34%, #1b2a47 44%, #22345a 44%, #22345a 49%, transparent 49%, transparent);
+  background-size: 3em 1.5em;
+  min-height: 100vh;
 }
 @media (min-aspect-ratio: 24/32) { body { font-size: calc(100vh / 32); } }
 @media (max-aspect-ratio: 24/32) { body { font-size: calc(100vw / 24); } }
@@ -113,10 +118,17 @@ button {
   display: none;
   font-size: 0.8em;
 }
-button#about {
-  position: absolute;
-  right: 1em;
-  top: 1em;
+
+p#mode {
+  margin: 0 0 0.5em 0;
+  line-height: 2.2;
+}
+p#mode button {
+  font-size: 0.6em;
+}
+p#mode button.current-mode {
+  font-weight: bold;
+  outline: 2px solid #c00;
 }
 button#undo {
   position: absolute;
@@ -208,16 +220,6 @@ span.piece {
     background-color: #ccccff;
     border-color: #333399;
   }
-  &.lion.player           { background-position:  0em -0em; }
-  &.lion.master           { background-position: -4em -0em; }
-  &.elephant.player       { background-position:  0em -4em; }
-  &.elephant.master       { background-position: -4em -4em; }
-  &.giraffe.player        { background-position:  0em -8em; }
-  &.giraffe.master        { background-position: -4em -8em; }
-  &.chick.player          { background-position:  0em -12em; }
-  &.chick.master          { background-position: -4em -12em; }
-  &.chick.player.promoted { background-position:  0em -16em; }
-  &.chick.master.promoted { background-position: -4em -16em; }
 }
 
 .player-text { color: #990000; }
@@ -254,3 +256,148 @@ span#player {
   &.level5 { background-position:  0em -32em; }
   &.level6 { background-position: -4em -32em; }
 }
+
+#board-box.flipped {
+  span#master { left: auto; top: auto; right: 0em; bottom: 0em; }
+  span#player { right: auto; bottom: auto; left: 0em; top: 0em; }
+}
+
+
+/* ===== 和モダン ===== */
+div#container { padding-top: 0.6em; }
+
+/* 盤（榧の木目） */
+#board-box table { margin: 0 auto; }
+td.cell {
+  border: 0.06em solid #5b3b1a;
+  background-color: #e4bf7a;
+  background-image:
+    repeating-linear-gradient(92deg, rgba(120, 72, 20, 0.07) 0 0.12em, transparent 0.12em 0.55em),
+    linear-gradient(160deg, #ecca8a, #d9ad63);
+  div.cell span.hint {
+    font-size: 0.62em;
+    line-height: 1;
+    right: 0.25em;
+    top: 0.25em;
+    padding: 0.2em 0.4em;
+    border-radius: 1em;
+    background: #1b2a47;
+    color: #fff;
+    z-index: 2;
+    &:empty { display: none; }
+  }
+  div.possible {
+    background: rgba(200, 64, 43, 0.22);
+    box-shadow: inset 0 0 0 0.15em rgba(200, 64, 43, 0.75);
+  }
+  div.last-move { background: rgba(255, 255, 255, 0.28); }
+}
+#board-box table tr:first-child + tr td.cell,
+#board-box table tr:first-child + tr + tr + tr td.cell,
+#board-box table tr:first-child + tr + tr + tr + tr + tr td.cell,
+#board-box table tr:first-child + tr + tr + tr + tr + tr + tr + tr td.cell { border-top-width: 0.06em; }
+
+/* 駒台 */
+td.hand {
+  background: linear-gradient(90deg, #8a5a2b, #a36e38 40%, #8a5a2b);
+}
+td.hand div.hand span.piece { font-size: 0.48em; }
+
+/* 筋・段 */
+td.aux { color: #d8c9a8; font-size: 0.8em; }
+
+/* 駒 */
+span.piece {
+  border: none !important;
+  background-color: transparent !important;
+  background-position: center !important;
+  background-size: contain !important;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0.12em 0.08em rgba(0, 0, 0, 0.45));
+  transition: filter 0.15s;
+  &.player:hover { filter: drop-shadow(0 0.12em 0.08em rgba(0, 0, 0, 0.45)) brightness(1.08); }
+  &.lion.player     { background-image: url(../images/koma/lion.svg); }
+  &.lion.master     { background-image: url(../images/koma/lion-r.svg); }
+  &.elephant.player { background-image: url(../images/koma/elephant.svg); }
+  &.elephant.master { background-image: url(../images/koma/elephant-r.svg); }
+  &.giraffe.player  { background-image: url(../images/koma/giraffe.svg); }
+  &.giraffe.master  { background-image: url(../images/koma/giraffe-r.svg); }
+  &.chick.player    { background-image: url(../images/koma/chick.svg); }
+  &.chick.master    { background-image: url(../images/koma/chick-r.svg); }
+  &.chick.player.promoted { background-image: url(../images/koma/hen.svg); }
+  &.chick.master.promoted { background-image: url(../images/koma/hen-r.svg); }
+}
+#board-box.flipped span.piece {
+  &.lion.player     { background-image: url(../images/koma/lion-r.svg); }
+  &.lion.master     { background-image: url(../images/koma/lion.svg); }
+  &.elephant.player { background-image: url(../images/koma/elephant-r.svg); }
+  &.elephant.master { background-image: url(../images/koma/elephant.svg); }
+  &.giraffe.player  { background-image: url(../images/koma/giraffe-r.svg); }
+  &.giraffe.master  { background-image: url(../images/koma/giraffe.svg); }
+  &.chick.player    { background-image: url(../images/koma/chick-r.svg); }
+  &.chick.master    { background-image: url(../images/koma/chick.svg); }
+  &.chick.player.promoted { background-image: url(../images/koma/hen-r.svg); }
+  &.chick.master.promoted { background-image: url(../images/koma/hen.svg); }
+}
+
+/* 名前と顔 */
+p.name {
+  font-family: "Shippori Mincho", "Hiragino Mincho ProN", serif;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  &.master-text { color: #c6d6ff; }
+  &.player-text { color: #ffcdb8; }
+}
+span#master, span#player {
+  border-radius: 50%;
+  background-color: #f4ecdb;
+  box-shadow: 0 0 0 0.12em #c8a25a, 0 0.2em 0.4em rgba(0, 0, 0, 0.4);
+  transform: scale(0.8);
+}
+
+/* ボタン */
+button.ui-button {
+  font-family: inherit;
+  font-size: 0.62em !important;
+  padding: 0.45em 1em;
+  margin: 0.15em 0.1em;
+  border-radius: 2em;
+  border: 0.1em solid #c8a25a;
+  background: #f4ecdb;
+  color: #1b2a47;
+  cursor: pointer;
+  &:hover { background: #fff8e8; }
+  &.current-mode { background: #c8402b; border-color: #c8402b; color: #fff; outline: none !important; font-weight: bold; }
+}
+button#undo.ui-button { font-size: 0.7em !important; }
+
+/* 棋譜 */
+div#record-box {
+  background: #f4ecdb;
+  color: #2b2118;
+  border: none;
+  border-radius: 0.4em;
+  box-shadow: 0 0.3em 1em rgba(0, 0, 0, 0.35);
+  max-height: 31em;
+  display: flex;
+  flex-direction: column;
+  p { font-family: "Shippori Mincho", serif; font-weight: 600; }
+  p#mode { font-family: inherit; text-align: center; border-bottom: 0.06em solid #d8c9a8; }
+  ol { flex: 1; font-size: 0.8em; line-height: 1.7; }
+  p#dead-msg { color: #c8402b; }
+  .player-text { color: #a8321f; }
+  .master-text { color: #1b2a47; }
+}
+
+/* せつめい */
+div#about-dialog {
+  background: #f4ecdb;
+  color: #2b2118;
+  border-radius: 0.5em;
+  font-size: 0.85em;
+  line-height: 1.6;
+  padding: 1.2em 1em 0.5em 0;
+  a { color: #a8321f; }
+}
+td.cell div.cell span.piece { width: 4.9em; height: 4.9em; }
+div#record-box p#dead-msg { font-size: 0.75em; line-height: 1.5; }
