@@ -22,6 +22,7 @@ export interface Engine { search(b: Board): [number, Board]; }
 //   odd        : the player wins in `depth` plies
 //   -1         : draw (the master can keep it a draw)
 //   -2         : the player has won
+//   -3         : draw by repetition (千日手: the same position appeared 3 times)
 type UIState = { board: Board, depth: number };
 
 export class UI {
@@ -67,8 +68,28 @@ export class UI {
 
         $(".piece").draggable("enable");
         this.dragstop();
-        if (gote) this.master_first_move();
-        else this.leave();
+        if (gote) {
+            this.add_position(Board.init(), false);
+            this.master_first_move();
+        }
+        else {
+            this.add_position(Board.init(), true);
+            this.leave();
+        }
+    }
+
+    // positions so far (board + side to move), for 千日手 detection
+    positions: string[] = [];
+
+    position_key(b: Board, player_to_move: boolean): string {
+        return b.hashstr() + (player_to_move ? "p" : "m");
+    }
+
+    // record a position; true if it has now appeared 3 times (千日手)
+    add_position(b: Board, player_to_move: boolean): boolean {
+        const k = this.position_key(b, player_to_move);
+        this.positions.push(k);
+        return this.positions.filter((x) => x === k).length >= 3;
     }
 
     // the master (先手) makes the first move
@@ -77,6 +98,7 @@ export class UI {
         let b = Board.init();
         let [depth, nb] = this.ai.search(b);
         let nmove = Move.detect_move(b, nb);
+        this.add_position(nb, true);
         setTimeout(() => {
             this.do_move(nmove);
             $("span.piece").delay(300).promise().done(() => {
@@ -153,7 +175,7 @@ export class UI {
 
     game_over_p(): boolean {
         let d = this.ui_state.depth;
-        return d === 0 || d === -2;
+        return d === 0 || d === -2 || d === -3;
     }
 
 
@@ -254,6 +276,15 @@ export class UI {
     do_turn(move: Move, piece: JQuery) {
         if (!this.enter()) return;
         let [depth, nnb] = this.evaluate(move.new_board);
+        if (nnb && this.add_position(move.new_board, false)) {
+            // 千日手 after the player's move
+            this.history.push([this.ui_state, move, null]);
+            this.do_move(move, piece);
+            $("span.piece").delay(300).promise().done(() => {
+                this.leave({ board: move.new_board, depth: -3 });
+            });
+            return;
+        }
         if (!nnb) {
             // the player won
             this.history.push([this.ui_state, move, null]);
@@ -265,11 +296,12 @@ export class UI {
         }
         let nmove = Move.detect_move(move.new_board, nnb);
         this.history.push([this.ui_state, move, nmove]);
+        const repeated = this.add_position(nnb, true);
 
         this.do_move(move, piece);
         $("span.piece").delay(300).promise().done(() => {
             this.do_move(nmove);
-            this.leave({ board: nmove.new_board, depth: depth === -1 ? -1 : depth - 1 }); // -1: draw stays a draw
+            this.leave({ board: nmove.new_board, depth: repeated ? -3 : depth === -1 ? -1 : depth - 1 }); // -1: draw stays a draw
         });
     }
 
@@ -279,6 +311,9 @@ export class UI {
         let prev = this.history.pop();
         if (!prev) return this.leave();
         let [prev_state, move, nmove] = prev;
+        // forget the positions recorded by this turn
+        const n = nmove ? 2 : (prev_state.depth !== -2 && this.positions.length > 0 && this.ui_state.depth === -3 ? 1 : 0);
+        for (let i = 0; i < n; i++) this.positions.pop();
 
         if (nmove) this.undo_move(nmove);
         $("span.piece").promise().done(() => {
@@ -323,7 +358,7 @@ export class UI {
         $("span#player").removeClass();
         $("#player").removeClass("dying");
         $("span#about-image").removeClass("dead");
-        if (d === -2 || d === -1 || d % 2 === 1) {
+        if (d === -3 || d === -2 || d === -1 || d % 2 === 1) {
             $("span#player").addClass("level1");
         }
         else if (d >= 70) $("span#player").addClass("level1");
@@ -345,12 +380,14 @@ export class UI {
                 who = "あなた";
             }
             $("span#msg").text(s);
-            $("span#winner").text(who);
-            $("p#dead-msg").show();
-            $("span#last").text($("#record").children().length);
+            $("p#dead-msg").text("まで" + $("#record").children().length + "手にて " + who + " の勝ち").show();
+        }
+        else if (d === -3) {
+            $("span#msg").text("千日手で引き分け");
+            $("p#dead-msg").text("まで" + $("#record").children().length + "手にて 千日手（同じ局面が3回）で引き分け").show();
         }
         else if (d === -1) {
-            $("span#msg").text("引き分けコース");
+            $("span#msg").text("引き分けコース（同じ局面3回で千日手）");
         }
         else if (d % 2 === 1) {
             $("span#msg").text("勝ちまであと" + d + "手");

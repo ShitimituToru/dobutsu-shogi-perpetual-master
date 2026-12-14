@@ -147,7 +147,7 @@
         <p id="mode"><button id="play-sente">先手で指す</button> <button id="play-gote">後手で指す</button> <button id="flip">盤面反転</button> <button id="about">せつめい</button></p>
         <p>棋譜：</p>
         <ol id="record"></ol>
-        <p id="dead-msg">まで<span id="last">XX</span>手にて<br /><span id="winner">どうぶつ将棋永世名人</span> の勝ち</p>
+        <p id="dead-msg"></p>
       </div>
     </div>
     <div id="about-overlay">
@@ -157,6 +157,7 @@
           <li>「先手で指す」「後手で指す」で手番を選べます（選ぶと最初からになります）。「盤面反転」で盤を上下逆さに見られます（対局はそのまま続きます）。</li>
           <li>先手で指すと、後手のどうぶつ将棋永世名人には勝てません（元のアプリと同じです）。</li>
           <li>後手で指すと、先手のどうぶつ将棋永世名人は負けている局面ではいちばん長く粘り、あなたが間違えると必ず咎めます。後手は最善を指し続ければ必ず勝てます。</li>
+          <li>同じ局面（盤・持ち駒・手番がすべて同じ）が3回現れると千日手で引き分けです。</li>
           <li>駒をつかむと、動かせる先に結果が出ます。数字だけ：その手だとあと何手で負けるか。「勝N」：あと何手で勝てるか。「分」：引き分けになる手。</li>
           <li>元のアプリは mame さんの <a href="https://github.com/mame/dobutsu-shogi-master">どうぶつしょうぎ名人</a>（MIT）です。これはそれを先手・後手の両方で指せるように改造したものです。</li>
           <li>画像は「<a href="http://www.irasutoya.com/">いらすとや</a>」のものです。</li>

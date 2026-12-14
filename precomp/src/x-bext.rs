@@ -23,13 +23,23 @@ fn main() {
             if black {
                 nb_black += 1;
                 let target = if d == -1 { -1 } else { d - 1 };
-                // prefer an already-visited child to keep the set small
+                // among the policy moves, choose the one with the most traps:
+                // the share of the human's replies that are mistakes
+                // (black wins: 2 points, draw from a lost position: 1 point)
                 let mut pick: Option<usize> = None;
+                let mut best = -1.0f64;
                 for (i, &nb) in bs.iter().enumerate() {
-                    if oracle[nb] == target {
-                        if pick.is_none() { pick = Some(i) }
-                        if vw.contains(nb) { pick = Some(i); break }
-                    }
+                    if oracle[nb] != target { continue }
+                    let score = if d % 2 == 1 { 0.0 } else if let Result::Unknown(rs) = nb.next() {
+                        let mut pts = 0u32;
+                        for &r in rs.iter() {
+                            let v = oracle[r];
+                            if v >= 0 && v % 2 == 1 { pts += 2 } else if v == -1 && d != -1 { pts += 1 }
+                        }
+                        pts as f64 / rs.len() as f64
+                    } else { 0.0 };
+                    let score = score + if vw.contains(nb) { 1e-9 } else { 0.0 };
+                    if score > best { best = score; pick = Some(i) }
                 }
                 let i = pick.expect("no policy move");
                 if d == -1 { cls[2] += 1 } else if d % 2 == 1 { cls[0] += 1 } else { cls[1] += 1 }

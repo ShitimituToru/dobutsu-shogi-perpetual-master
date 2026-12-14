@@ -5,7 +5,21 @@ import * as fs from "fs";
 import * as zlib from "zlib";
 const dir = process.argv[2];
 const meta = JSON.parse(fs.readFileSync(dir + "/meta.json", "utf8"));
-const rd = (n: string) => new Uint8Array(zlib.gunzipSync(fs.readFileSync(dir + "/" + n + ".bin.gz")));
+function png(buf: Buffer): Uint8Array {
+    let pos = 8, w = 0, h = 0; const idat: Buffer[] = [];
+    while (pos < buf.length) {
+        const len = buf.readUInt32BE(pos), type = buf.toString("latin1", pos + 4, pos + 8);
+        if (type === "IHDR") { w = buf.readUInt32BE(pos + 8); h = buf.readUInt32BE(pos + 12); }
+        else if (type === "IDAT") idat.push(buf.subarray(pos + 8, pos + 8 + len));
+        else if (type === "IEND") break;
+        pos += 12 + len;
+    }
+    const raw = zlib.inflateSync(Buffer.concat(idat)); const out = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) { if (raw[y * (w + 1)] !== 0) throw new Error("filter"); out.set(raw.subarray(y * (w + 1) + 1, (y + 1) * (w + 1)), y * w); }
+    return out;
+}
+const rd = (n: string) => { const pl = meta.planes[n]; const out = new Uint8Array(pl.length); let o = 0;
+    for (const f of pl.files) { const d = png(fs.readFileSync(dir + "/" + f)); const k = Math.min(d.length, pl.length - o); out.set(d.subarray(0, k), o); o += k; } return out; };
 const ai = new AI({ primes: meta.primes, assign: rd("assign"), cls: rd("cls"), idx: rd("idx") });
 function won(b: Board) { return b.opponent_dead_p() || b.reverse().normalize().next_boards() === Result.Lose; }
 let rng = 12345; const rand = (n: number) => { rng = (rng * 1103515245 + 12345) % 2147483648; return rng % n; };
