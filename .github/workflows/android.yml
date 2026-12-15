@@ -49,6 +49,11 @@ jobs:
           mkdir -p ../../out
           cp app/build/outputs/apk/release/app-release.apk ../../out/shin-dobutsu-shogi.apk
           cp app/build/outputs/bundle/release/app-release.aab ../../out/shin-dobutsu-shogi.aab
+      - name: Check the APK
+        run: |
+          ls -la out/
+          unzip -l out/shin-dobutsu-shogi.apk | grep -E "assets/public/(index.html|data/meta.json|data/idx-0.png)"
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs out/shin-dobutsu-shogi.apk | head -3
       - uses: actions/upload-artifact@v4
         with:
           name: shin-dobutsu-shogi-android
