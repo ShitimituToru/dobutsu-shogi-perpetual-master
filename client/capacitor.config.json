@@ -1,0 +1,11 @@
+{
+  "appId": "io.github.shitimitutoru.dobutsushogi",
+  "appName": "シン・どうぶつしょうぎ名人",
+  "webDir": "dist",
+  "backgroundColor": "#1b2a47",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

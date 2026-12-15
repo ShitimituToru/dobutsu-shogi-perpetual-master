@@ -3,6 +3,10 @@ import "./bootstrap";
 import {UI, Engine} from "./ui";
 import {WhiteAI} from "./ai_white";
 import $ from "jquery";
+// Fonts are bundled so the app (and the Android build) works offline.
+import "@fontsource/shippori-mincho/600.css";
+import "@fontsource/zen-maru-gothic/500.css";
+import "@fontsource/zen-maru-gothic/700.css";
 //@ts-ignore
 import white_txt from "./ai_white.txt?raw";
 
@@ -143,8 +147,8 @@ async function start(gote: boolean) {
         (window as any).ui = ui;
         if (flipped) ui.flip(true); // right after start, before the master's first move animates
         $("#flip").click(() => { if (ui.flip()) flipped = ui.flipped; });
-        $("#play-sente").click(() => { location.hash = "sente"; start(false); });
-        $("#play-gote").click(() => { location.hash = "gote"; start(true); });
+        $("#play-sente").click(() => { history.replaceState(null, "", "#sente"); start(false); });
+        $("#play-gote").click(() => { history.replaceState(null, "", "#gote"); start(true); });
         $("#reset").click(() => start(gote));
     }
     catch (e) {

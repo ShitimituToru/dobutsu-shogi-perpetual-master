@@ -1,0 +1,69 @@
+name: Build Android app
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+        working-directory: client
+      - run: npx vite build --emptyOutDir && npx cap sync android
+        working-directory: client
+      - name: Use the Play upload key if it is set
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+          fi
+      - name: Build APK and AAB
+        working-directory: client/android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease bundleRelease
+          mkdir -p ../../out
+          cp app/build/outputs/apk/release/app-release.apk ../../out/shin-dobutsu-shogi.apk
+          cp app/build/outputs/bundle/release/app-release.aab ../../out/shin-dobutsu-shogi.aab
+      - name: Check the APK
+        run: |
+          ls -la out/
+          unzip -l out/shin-dobutsu-shogi.apk | grep -E "assets/public/(index.html|data/meta.json|data/idx-0.png)"
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs out/shin-dobutsu-shogi.apk | head -3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shin-dobutsu-shogi-android
+          path: out/
+      - name: Publish the APK on the "android-latest" release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view android-latest >/dev/null 2>&1 || \
+            gh release create android-latest --title "Androidアプリ（最新）" --notes "master の最新版から自動で作った APK です。スマホでこのページを開き、shin-dobutsu-shogi.apk をダウンロードしてインストールしてください。" --target "$GITHUB_SHA"
+          git tag -f android-latest && git push -f origin android-latest
+          gh release upload android-latest out/shin-dobutsu-shogi.apk --clobber

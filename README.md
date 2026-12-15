@@ -10,6 +10,15 @@ mame さんの [どうぶつしょうぎ名人](https://github.com/mame/dobutsu-
 - 駒をつかむと、動かせるマスにその手の結果（あと何手で負け／「勝N」／「分」＝引き分け）が出ます。
 - 盤面反転、まった、棋譜表示つき。
 
+## Androidアプリ
+
+インターネットなしで動くAndroidアプリ版があります（全局面データ込み、約80MB）。
+
+- **入れ方**: スマホで [Releases の android-latest](https://github.com/ShitimituToru/dobutsu-shogi-perpetual-master/releases/tag/android-latest) を開き、`shin-dobutsu-shogi.apk` をダウンロードしてインストール（「提供元不明のアプリ」の許可が要ります）。master に push するたびに GitHub Actions（`.github/workflows/android.yml`）が作り直します。
+- 中身は `client/` のWebアプリを [Capacitor](https://capacitorjs.com/) で包んだもの（`client/android/`）。手元で作るなら Node 24 と Android SDK を用意して `cd client && npm ci && npx vite build && npx cap sync android && cd android && ./gradlew assembleRelease`。
+- 署名: 何も設定しなければ、リポジトリ内の公開鍵 `client/android/app/sideload.keystore`（パスワード sideload）で署名します。誰でも同じ鍵で署名できるので、自分で入れる用です。
+- Google Play に出すとき: アップロード鍵を作り、リポジトリの Secrets に `ANDROID_KEYSTORE_BASE64`（鍵ファイルを base64 にしたもの）、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` を入れると、その鍵で署名した `.aab` が Actions の成果物にできます。
+
 ## 仕組み
 
 1. `precomp/`（Rust）で全 246,803,167 局面を後退解析（元アプリと同じ）。
