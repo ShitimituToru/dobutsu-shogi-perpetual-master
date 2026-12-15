@@ -12,6 +12,9 @@
   },
   "license": "MIT",
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "@fontsource/shippori-mincho": "^5.3.1",
+    "@fontsource/zen-maru-gothic": "^5.3.2",
     "@types/jquery": "^3.5.1",
     "@types/jqueryui": "^1.12.13",
     "@types/mocha": "^8.0.1",
@@ -29,5 +32,9 @@
     "vite": "^6.3.4",
     "vite-plugin-html": "^3.2.2",
     "vite-plugin-static-copy": "^2.3.2"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0"
   }
 }
