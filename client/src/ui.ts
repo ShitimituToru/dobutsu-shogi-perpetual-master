@@ -51,12 +51,15 @@ export class UI {
             stop: (event, ui) => { this.dragstop(); },
             revert: "invalid",
             revertDuration: 300,
+            distance: 10, // a small wobble of a tap must not start a drag
             zIndex: 1000,
             scroll: false
         });
         $("div.cell").droppable({
             drop: (event, ui) => { this.drop(ui.draggable, $(event.target) as JQuery<HTMLElement>); },
         });
+
+        this.setup_tap();
 
         $("button").button();
         $("button#undo").click((e) => this.undo_turn());
@@ -124,6 +127,7 @@ export class UI {
     flipped = false;
     flip(force: boolean = false): boolean {
         if (this.locked && !force) return false;
+        this.unselect();
         this.flipped = !this.flipped;
         const swap = (a: HTMLElement, b: HTMLElement) => {
             const pa = a.parentNode!, pb = b.parentNode!;
@@ -238,7 +242,64 @@ export class UI {
 
     // Event handlers
 
+    // tap to select a piece, then tap a cell to move it (flick/drag also works)
+    selected: JQuery | null = null;
+
+    setup_tap() {
+        let down: { x: number, y: number, id: number } | null = null;
+        const board = $("#board-box")[0];
+        board.addEventListener("pointerdown", (e: PointerEvent) => {
+            if (!e.isPrimary) return;
+            down = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        });
+        board.addEventListener("pointercancel", () => { down = null; });
+        board.addEventListener("pointerup", (e: PointerEvent) => {
+            const d = down;
+            down = null;
+            if (!d || d.id !== e.pointerId) return;
+            if (Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 10) return; // that was a drag
+            this.tap(document.elementFromPoint(e.clientX, e.clientY) || (e.target as Element));
+        });
+    }
+
+    tap(target: Element) {
+        if (this.locked || this.game_over_p()) { this.unselect(); return; }
+        const piece = $(target).closest("span.piece");
+        const cell = $(target).closest("div.cell");
+        const selected = this.selected;
+        if (selected && cell.hasClass("possible")) {
+            // the second tap: move the selected piece there
+            this.unselect();
+            this.drop(selected, cell);
+            return;
+        }
+        if (piece.length && piece.hasClass("player") && !piece.hasClass("ui-draggable-dragging")) {
+            this.unselect();
+            if (selected && selected[0] === piece[0]) return; // tap the same piece again: cancel
+            this.selected = piece;
+            piece.addClass("selected");
+            piece.parent().addClass("selected-place");
+            this.show_moves(piece);
+            return;
+        }
+        this.unselect();
+    }
+
+    unselect() {
+        if (!this.selected) return;
+        this.selected.removeClass("selected");
+        $(".selected-place").removeClass("selected-place");
+        this.selected = null;
+        this.dragstop();
+    }
+
     dragstart(piece: JQuery) {
+        this.unselect();
+        this.show_moves(piece);
+    }
+
+    // highlight the cells where a piece can move, with hints
+    show_moves(piece: JQuery) {
         if (piece.hasClass("master")) return;
         if (this.game_over_p()) return;
         // show droppable cells
@@ -344,6 +405,7 @@ export class UI {
     enter(): boolean {
         if (this.locked) return false;
         this.locked = true;
+        this.unselect();
         $("span#msg").text("計算中……");
         $("span.piece").draggable("disable");
         $("p#dead-msg").hide();

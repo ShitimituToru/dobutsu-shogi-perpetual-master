@@ -291,6 +291,16 @@ td.cell {
     box-shadow: inset 0 0 0 0.15em rgba(200, 64, 43, 0.75);
   }
   div.last-move { background: rgba(255, 255, 255, 0.28); }
+  div.cell.selected-place {
+    background: rgba(244, 197, 66, 0.35);
+    box-shadow: inset 0 0 0 0.15em rgba(214, 160, 20, 0.95);
+  }
+  div.possible { cursor: pointer; }
+}
+td.hand div.hand.selected-place {
+  background: rgba(244, 197, 66, 0.45);
+  box-shadow: inset 0 0 0 0.12em rgba(214, 160, 20, 0.95);
+  border-radius: 0.3em;
 }
 #board-box table tr:first-child + tr td.cell,
 #board-box table tr:first-child + tr + tr + tr td.cell,
@@ -316,6 +326,8 @@ span.piece {
   filter: drop-shadow(0 0.12em 0.08em rgba(0, 0, 0, 0.45));
   transition: filter 0.15s;
   &.player:hover { filter: drop-shadow(0 0.12em 0.08em rgba(0, 0, 0, 0.45)) brightness(1.08); }
+  &.player { cursor: pointer; }
+  &.player.selected { filter: drop-shadow(0 0 0.12em #ffd75a) drop-shadow(0 0.12em 0.08em rgba(0, 0, 0, 0.45)) brightness(1.1); }
   &.lion.player     { background-image: url(../images/koma/lion.svg); }
   &.lion.master     { background-image: url(../images/koma/lion-r.svg); }
   &.elephant.player { background-image: url(../images/koma/elephant.svg); }
