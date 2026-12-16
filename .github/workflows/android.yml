@@ -58,12 +58,25 @@ jobs:
         with:
           name: shin-dobutsu-shogi-android
           path: out/
-      - name: Publish the APK on the "android-latest" release
+      - name: Publish the APK as a numbered release (for Obtainium) and on "android-latest"
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: v1.0.${{ github.run_number }}
         run: |
+          # a new release with its own version per build, so that update checkers
+          # such as Obtainium see a new version (tag = versionName with "v")
+          gh release create "$VERSION" out/shin-dobutsu-shogi.apk \
+            --title "$VERSION" --target "$GITHUB_SHA" --latest \
+            --notes "master（${GITHUB_SHA::7}）から自動で作った APK です。スマホでこのページを開き、shin-dobutsu-shogi.apk をダウンロードしてインストールしてください。"
+          # keep the old fixed link working, as a pre-release so that it is not
+          # taken for the newest version
           gh release view android-latest >/dev/null 2>&1 || \
-            gh release create android-latest --title "Androidアプリ（最新）" --notes "master の最新版から自動で作った APK です。スマホでこのページを開き、shin-dobutsu-shogi.apk をダウンロードしてインストールしてください。" --target "$GITHUB_SHA"
+            gh release create android-latest --title "Androidアプリ（最新）" --notes "master の最新版から自動で作った APK です。" --target "$GITHUB_SHA"
           git tag -f android-latest && git push -f origin android-latest
+          gh release edit android-latest --prerelease --latest=false
           gh release upload android-latest out/shin-dobutsu-shogi.apk --clobber
+          # keep only the newest 5 numbered releases (each APK is about 80MB)
+          gh release list --limit 100 --json tagName --jq '.[].tagName' \
+            | grep -E '^v1\.0\.[0-9]+$' | sort -t. -k3 -n -r | tail -n +6 \
+            | while read -r t; do gh release delete "$t" --yes --cleanup-tag; done
